@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>두근두근 급식실</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 600px; margin: 24px auto; padding: 0 16px; }
+    .row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #eee; }
+    button { font-size: 16px; padding: 6px 14px; border-radius: 8px; border: 1px solid #ccc; background: #fff; cursor: pointer; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    #status { min-height: 1.4em; font-size: 14px; color: #c0392b; }
+  </style>
+</head>
+<body>
+  <h1>두근두근 급식실</h1>
+  <p id="info">오늘 메뉴를 불러오는 중…</p>
+  <p id="status" role="alert"></p>
+  <div id="menus"></div>
+
+  <script>
+    const NEIS = "https://open.neis.go.kr/hub/mealServiceDietInfo";
+    const DAY = 24 * 60 * 60 * 1000;
+    const ymd = date => date.toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" }).replaceAll("-", "");
+
+    // ──── 여기에 방금 만든 callSheet 함수를 그대로 붙여 넣어 주세요 ────
+    async function callSheet(payload) {
+      throw new Error("callSheet 함수에 기존 Apps Script 호출 코드를 넣어 주세요.");
+    }
+    // ─────────────────────────────────────────────────────────────────
+
+    // 오늘 급식을 찾는다. 오늘 급식이 없으면(주말 · 방학) 1주씩 거슬러 올라가 가장 최근 급식을 찾는다
+    async function getMeal() {
+      for (let week = 0; week < 15; week++) {
+        const end = new Date(Date.now() - 7 * week * DAY);
+        const params = new URLSearchParams({
+          Type: "json", ATPT_OFCDC_SC_CODE: "B10", SD_SCHUL_CODE: "7010073", MMEAL_SC_CODE: "2",
+          MLSV_FROM_YMD: ymd(new Date(end.getTime() - 6 * DAY)), MLSV_TO_YMD: ymd(end),
+        });
+        const data = await (await fetch(NEIS + "?" + params)).json();
+        if (!data.mealServiceDietInfo) continue;                // 이 주에는 급식이 없다
+        const row = data.mealServiceDietInfo[1].row.at(-1);     // 날짜순으로 오므로 마지막 줄이 가장 최근
+        // 메뉴는 <br/>로 이어져 온다. 나누고, 뒤의 (알레르기 번호)를 지운다
+        const menus = row.DDISH_NM.split("<br/>").map(item => item.replace(/\([0-9.\s]*\)/g, "").trim()).filter(item => item);
+        return { day: row.MLSV_YMD, menus: menus };
+      }
+      return null;
+    }
+
+    // 화면에 보일 안내: 오늘 급식이 아니면 며칠 급식인지 알려 준다
+    function label(day) {
+      const date = `${Number(day.slice(4, 6))}월 ${Number(day.slice(6, 8))}일`;
+      return day === ymd(new Date()) ? `오늘(${date}) 점심입니다.` : `오늘은 급식이 없어 최근 급식(${date})을 보여 줍니다.`;
+    }
+
+    const hearts = {};   // 메뉴별 하트 수
+    const buttons = {};  // 메뉴별 버튼 DOM 참조
+    let currentDay = "";
+
+    function showStatus(msg) {
+      document.getElementById("status").textContent = msg;
+    }
+
+    async function loadHearts(day) {
+      const res = await callSheet({ action: "get", day });
+      if (res && res.ok === false) {
+        throw new Error(res.error || "시트에서 하트 수를 읽어 오지 못했습니다.");
+      }
+      const data = (res && res.hearts) || res || {};
+      for (const menu of Object.keys(data)) {
+        const count = Number(data[menu]) || 0;
+        hearts[menu] = count;
+        if (buttons[menu]) buttons[menu].textContent = `❤️ ${count}`;
+      }
+    }
+
+    async function addHeart(menu, button) {
+      if (button.disabled) return;
+      const prev = hearts[menu] || 0;
+      const next = prev + 1;
+
+      // 바로 숫자를 1 올리고, 저장이 끝날 때까지 버튼을 잠근다
+      hearts[menu] = next;
+      button.textContent = `❤️ ${next}`;
+      button.disabled = true;
+      showStatus("");
+
+      try {
+        const res = await callSheet({ action: "like", day: currentDay, menu });
+        if (res && res.ok === false) {
+          throw new Error(res.error || "저장하지 못했습니다.");
+        }
+        // 서버가 최신 숫자를 돌려주면 동기화한다
+        if (res && typeof res.count === "number") {
+          hearts[menu] = res.count;
+          button.textContent = `❤️ ${res.count}`;
+        }
+      } catch (err) {
+        // 저장 실패 시 숫자를 되돌리고 까닭을 보여 준다
+        hearts[menu] = prev;
+        button.textContent = `❤️ ${prev}`;
+        showStatus(`하트 저장 실패 (${menu}): ${err.message || "알 수 없는 오류"}`);
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    function draw(menus) {
+      const box = document.getElementById("menus");
+      box.innerHTML = "";
+      for (const menu of menus) {
+        const row = document.createElement("div");
+        row.className = "row";
+
+        const name = document.createElement("span");
+        name.textContent = menu;
+
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = `❤️ ${hearts[menu] || 0}`;
+        button.onclick = () => addHeart(menu, button);
+
+        buttons[menu] = button;
+        row.append(name, button);
+        box.append(row);
+      }
+    }
+
+    getMeal().then(async meal => {
+      const info = document.getElementById("info");
+      if (!meal) { info.textContent = "급식을 찾지 못했습니다."; return; }
+
+      currentDay = meal.day;
+      info.textContent = label(meal.day) + " 좋아하는 메뉴에 하트를 눌러 주세요.";
+      draw(meal.menus);
+
+      try {
+        await loadHearts(meal.day);
+      } catch (err) {
+        showStatus(`하트 수를 불러오지 못했습니다: ${err.message || "알 수 없는 오류"}`);
+      }
+    }).catch(() => {
+      document.getElementById("info").textContent = "나이스에 연결하지 못했습니다. 잠시 뒤 새로고침하세요.";
+    });
+  </script>
+</body>
+</html>
