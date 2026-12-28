@@ -5,80 +5,335 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>구글 시트 연동 시험</title>
   <style>
+    * { box-sizing: border-box; }
     body {
-      font-family: system-ui, sans-serif;
-      max-width: 560px;
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 600px;
       margin: 24px auto;
-      padding: 0 16px;
+      padding: 0 16px 40px;
+      background: #fafafa;
+      color: #222;
       line-height: 1.5;
     }
-    .field {
+    h1 { margin: 0 0 12px; font-size: 22px; }
+    h2 { margin: 0 0 8px; font-size: 15px; color: #444; }
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 16px;
       margin-bottom: 12px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
     }
+    .field { margin-bottom: 12px; }
+    .field:last-child { margin-bottom: 0; }
     label {
       display: block;
+      font-size: 13px;
       font-weight: 600;
       margin-bottom: 4px;
+      color: #444;
     }
-    input {
+    input[type="text"], input[type="url"] {
       width: 100%;
-      box-sizing: border-box;
-      font-size: 16px;
+      font-size: 15px;
       padding: 8px 10px;
-      border: 1px solid #ccc;
-      border-radius: 6px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+    }
+    .inline-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .inline-row input { flex: 1; }
+    .method-group {
+      display: flex;
+      gap: 12px;
+      font-size: 14px;
+    }
+    .method-group label {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-weight: 500;
+      margin: 0;
+      cursor: pointer;
     }
     .buttons {
       display: flex;
       gap: 8px;
-      margin: 16px 0;
+      margin-top: 14px;
     }
     button {
-      font-size: 16px;
-      padding: 8px 16px;
-      border: 1px solid #ccc;
+      font-size: 14px;
+      padding: 8px 14px;
+      border: 1px solid #ddd;
       border-radius: 8px;
       background: #fff;
       cursor: pointer;
+      white-space: nowrap;
     }
-    button:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
+    button.primary {
+      background: #2563eb;
+      border-color: #2563eb;
+      color: #fff;
+      font-weight: 600;
     }
+    button.primary:hover:not(:disabled) { background: #1d4ed8; }
+    button:hover:not(:disabled) { background: #f3f4f6; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #666;
+      margin-bottom: 6px;
+    }
+    .badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 11px;
+    }
+    .badge.ok { background: #dcfce7; color: #166534; }
+    .badge.err { background: #fee2e2; color: #991b1b; }
     #error {
       color: #c0392b;
+      font-size: 13px;
       font-weight: 600;
-      min-height: 1.4em;
-      margin: 8px 0;
+      min-height: 1.2em;
+      margin: 0 0 6px;
     }
     pre {
       background: #f6f8fa;
-      border: 1px solid #e1e4e8;
+      border: 1px solid #e5e7eb;
       border-radius: 8px;
       padding: 12px;
-      min-height: 60px;
-      overflow-x: auto;
+      margin: 0;
+      min-height: 72px;
+      max-height: 260px;
+      overflow: auto;
+      font-size: 13px;
       white-space: pre-wrap;
       word-break: break-all;
     }
+    .history {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      font-size: 13px;
+    }
+    .history li {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 0;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    .history li:last-child { border-bottom: none; }
+    .empty { color: #888; font-size: 13px; margin: 0; }
   </style>
 </head>
 <body>
-  <h1>구글 시트 연동 시험</h1>
+  <h1>🧪 구글 시트 연동 시험</h1>
 
-  <div class="field">
-    <label for="date">날짜 (YYYYMMDD)</label>
-    <input id="date" type="text" value="20261224" placeholder="예: 20261224">
+  <div class="card">
+    <div class="field">
+      <label for="sheetUrl">Apps Script 웹 앱 URL</label>
+      <input id="sheetUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec">
+    </div>
+
+    <div class="field">
+      <label>요청 방식</label>
+      <div class="method-group">
+        <label><input type="radio" name="method" value="GET" checked> GET (쿼리스트링)</label>
+        <label><input type="radio" name="method" value="POST"> POST (text/plain)</label>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="date">날짜 (YYYYMMDD)</label>
+      <div class="inline-row">
+        <input id="date" type="text" placeholder="예: 20261228">
+        <button id="todayBtn" type="button">오늘</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="menu">메뉴 (저장할 때 사용)</label>
+      <input id="menu" type="text" value="비빔밥" placeholder="예: 비빔밥">
+    </div>
+
+    <div class="buttons">
+      <button id="saveBtn" type="button" class="primary">저장하기 (like)</button>
+      <button id="readBtn" type="button">읽어 오기 (get)</button>
+    </div>
   </div>
 
-  <div class="field">
-    <label for="menu">메뉴 (저장할 때 사용)</label>
-    <input id="menu" type="text" value="비빔밥" placeholder="예: 비빔밥">
+  <div class="card">
+    <div class="meta">
+      <span id="respMeta">대기 중</span>
+      <span id="respBadge"></span>
+    </div>
+    <p id="error" role="alert"></p>
+    <pre id="result">여기에 응답 결과가 표시됩니다.</pre>
   </div>
 
-  <div class="buttons">
-    <button id="saveBtn" type="button">저장하기</button>
-    <button id="readBtn" type="button">읽어 오기</button>
+  <div class="card">
+    <div class="meta">
+      <h2 style="margin:0;">최근 요청 기록</h2>
+      <button id="clearLogBtn" type="button" style="padding:3px 8px;font-size:12px;">비우기</button>
+    </div>
+    <ul id="history" class="history">
+      <li class="empty">아직 요청 기록이 없습니다.</li>
+    </ul>
   </div>
 
-  <p id="error"
+  <script>
+    const urlInput = document.getElementById("sheetUrl");
+    const dateInput = document.getElementById("date");
+    const menuInput = document.getElementById("menu");
+    const todayBtn = document.getElementById("todayBtn");
+    const saveBtn = document.getElementById("saveBtn");
+    const readBtn = document.getElementById("readBtn");
+    const clearLogBtn = document.getElementById("clearLogBtn");
+    const errorEl = document.getElementById("error");
+    const resultEl = document.getElementById("result");
+    const respMeta = document.getElementById("respMeta");
+    const respBadge = document.getElementById("respBadge");
+    const historyEl = document.getElementById("history");
+
+    const getTodayYmd = () =>
+      new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" }).replaceAll("-", "");
+
+    // 저장된 URL 복원 & 기본 날짜 설정
+    urlInput.value = localStorage.getItem("testSheetUrl") || "";
+    dateInput.value = getTodayYmd();
+
+    urlInput.addEventListener("input", () => {
+      localStorage.setItem("testSheetUrl", urlInput.value.trim());
+    });
+    todayBtn.addEventListener("click", () => {
+      dateInput.value = getTodayYmd();
+    });
+
+    const getMethod = () =>
+      document.querySelector('input[name="method"]:checked').value;
+
+    async function callSheet(url, method, payload) {
+      if (method === "POST") {
+        return await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload),
+        });
+      }
+      const params = new URLSearchParams(payload);
+      return await fetch(`${url}?${params.toString()}`);
+    }
+
+    function setBusy(busy) {
+      saveBtn.disabled = busy;
+      readBtn.disabled = busy;
+    }
+
+    const logs = [];
+    function addLog(action, ok, ms, summary) {
+      const time = new Date().toLocaleTimeString("ko-KR", { hour12: false });
+      logs.unshift({ time, action, ok, ms, summary });
+      if (logs.length > 8) logs.pop();
+
+      historyEl.innerHTML = "";
+      for (const item of logs) {
+        const li = document.createElement("li");
+        const left = document.createElement("span");
+        left.textContent = `[${item.time}] ${item.action} · ${item.summary}`;
+        const right = document.createElement("span");
+        right.className = `badge ${item.ok ? "ok" : "err"}`;
+        right.textContent = `${item.ok ? "성공" : "실패"} ${item.ms}ms`;
+        li.append(left, right);
+        historyEl.append(li);
+      }
+    }
+
+    clearLogBtn.addEventListener("click", () => {
+      logs.length = 0;
+      historyEl.innerHTML = '<li class="empty">아직 요청 기록이 없습니다.</li>';
+    });
+
+    async function runRequest(action) {
+      const url = urlInput.value.trim();
+      const day = dateInput.value.trim();
+      const menu = menuInput.value.trim();
+      const method = getMethod();
+
+      errorEl.textContent = "";
+      respBadge.className = "";
+      respBadge.textContent = "";
+
+      if (!url) {
+        errorEl.textContent = "Apps Script 웹 앱 URL을 입력해 주세요.";
+        return;
+      }
+      if (!day) {
+        errorEl.textContent = "날짜(YYYYMMDD)를 입력해 주세요.";
+        return;
+      }
+      if (action === "like" && !menu) {
+        errorEl.textContent = "저장할 메뉴 이름을 입력해 주세요.";
+        return;
+      }
+
+      const payload = action === "like" ? { action, day, menu } : { action, day };
+      setBusy(true);
+      respMeta.textContent = `${method} 요청 전송 중…`;
+      resultEl.textContent = "응답을 기다리는 중입니다…";
+
+      const start = performance.now();
+      try {
+        const res = await callSheet(url, method, payload);
+        const ms = Math.round(performance.now() - start);
+        const raw = await res.text();
+
+        respMeta.textContent = `${method} · HTTP ${res.status} · ${ms}ms`;
+
+        let parsed = null;
+        try {
+          parsed = JSON.parse(raw);
+        } catch {
+          // JSON이 아니면(예: 권한 오류 HTML) 원문 그대로 표시
+        }
+
+        if (parsed !== null) {
+          resultEl.textContent = JSON.stringify(parsed, null, 2);
+          const ok = res.ok && parsed.ok !== false;
+          respBadge.className = `badge ${ok ? "ok" : "err"}`;
+          respBadge.textContent = ok ? "성공" : "오류";
+          if (!ok) errorEl.textContent = parsed.error || `HTTP 오류 (${res.status})`;
+          addLog(`${method} ${action}`, ok, ms, action === "like" ? menu : day);
+        } else {
+          resultEl.textContent = raw || "(빈 응답)";
+          respBadge.className = "badge err";
+          respBadge.textContent = "JSON 아님";
+          errorEl.textContent = "응답이 JSON 형식이 아닙니다. 배포 권한('모든 사용자')이나 URL을 확인해 주세요.";
+          addLog(`${method} ${action}`, false, ms, "JSON 파싱 실패");
+        }
+      } catch (err) {
+        const ms = Math.round(performance.now() - start);
+        respMeta.textContent = `${method} · 실패 · ${ms}ms`;
+        respBadge.className = "badge err";
+        respBadge.textContent = "연결 실패";
+        errorEl.textContent = err.message || "알 수 없는 오류";
+        resultEl.textContent = "";
+        addLog(`${method} ${action}`, false, ms, "네트워크/CORS 오류");
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    saveBtn.addEventListener("click", () => runRequest("like"));
+    readBtn.addEventListener("click", () => runRequest("get"));
+  </script>
+</body>
+</html>
