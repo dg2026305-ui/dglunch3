@@ -5,143 +5,224 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>두근두근 급식실</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 600px; margin: 24px auto; padding: 0 16px; }
-    .row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #eee; }
-    button { font-size: 16px; padding: 6px 14px; border-radius: 8px; border: 1px solid #ccc; background: #fff; cursor: pointer; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 600px;
+      margin: 24px auto;
+      padding: 0 16px 40px;
+      background: #fafafa;
+      color: #222;
+    }
+    h1 { margin: 0 0 8px; font-size: 24px; }
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    }
+    .nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .nav button { font-size: 14px; padding: 6px 10px; }
+    .meta { display: flex; justify-content: space-between; font-size: 14px; color: #555; }
+    #status { min-height: 1.4em; font-size: 13px; color: #c0392b; margin: 6px 0; }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 8px;
+      border-bottom: 1px solid #f0f0f0;
+      border-radius: 8px;
+    }
+    .row:last-child { border-bottom: none; }
+    .row.top { background: #fff8e6; }
+    .row.warn { background: #fff0f0; }
+    .menu-info { display: flex; flex-direction: column; gap: 3px; }
+    .menu-name { font-size: 15px; font-weight: 500; }
+    .badges { display: flex; flex-wrap: wrap; gap: 4px; }
+    .badge {
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .badge-top { background: #ffe08a; color: #664d03; }
+    .badge-warn { background: #ffccd5; color: #a4133c; }
+    .allergy-num { font-size: 11px; color: #888; }
+    button {
+      font-size: 14px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid #ddd;
+      background: #fff;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    button:hover:not(:disabled) { background: #f5f5f5; }
     button:disabled { opacity: 0.55; cursor: not-allowed; }
-    #status { min-height: 1.4em; font-size: 14px; color: #c0392b; }
+    button.liked {
+      border-color: #ff6b81;
+      background: #fff0f3;
+      color: #c9184a;
+      font-weight: 600;
+    }
+    details summary {
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      color: #444;
+    }
+    .allergy-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+      gap: 6px;
+      margin-top: 10px;
+      font-size: 13px;
+    }
+    .allergy-grid label {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
-  <h1>두근두근 급식실</h1>
-  <p id="info">오늘 메뉴를 불러오는 중…</p>
+  <h1>🍱 두근두근 급식실</h1>
+
+  <div class="card">
+    <div class="nav">
+      <button type="button" id="prevBtn">◀ 이전 급식</button>
+      <strong id="dateTitle">불러오는 중…</strong>
+      <button type="button" id="nextBtn">다음 급식 ▶</button>
+    </div>
+    <div class="meta">
+      <span id="info">오늘 메뉴를 불러오는 중…</span>
+      <span id="cal"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>⚠️ 내 알레르기 설정하기</summary>
+      <div class="allergy-grid" id="allergyList"></div>
+    </details>
+  </div>
+
   <p id="status" role="alert"></p>
-  <div id="menus"></div>
+  <div class="card" id="menus"></div>
 
   <script>
     const NEIS = "https://open.neis.go.kr/hub/mealServiceDietInfo";
     const DAY = 24 * 60 * 60 * 1000;
     const ymd = date => date.toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" }).replaceAll("-", "");
 
-    // ──── 여기에 방금 만든 callSheet 함수를 그대로 붙여 넣어 주세요 ────
+    const ALLERGIES = {
+      1: "난류", 2: "우유", 3: "메밀", 4: "땅콩", 5: "대두", 6: "밀",
+      7: "고등어", 8: "게", 9: "새우", 10: "돼지고기", 11: "복숭아", 12: "토마토",
+      13: "아황산류", 14: "호두", 15: "닭고기", 16: "쇠고기", 17: "오징어", 18: "조개류"
+    };
+
+    // ──── 여기에 기존 Apps Script 호출 코드를 붙여 넣어 주세요 ────
     async function callSheet(payload) {
       throw new Error("callSheet 함수에 기존 Apps Script 호출 코드를 넣어 주세요.");
     }
-    // ─────────────────────────────────────────────────────────────────
+    // ──────────────────────────────────────────────────────────────
 
-    // 오늘 급식을 찾는다. 오늘 급식이 없으면(주말 · 방학) 1주씩 거슬러 올라가 가장 최근 급식을 찾는다
-    async function getMeal() {
-      for (let week = 0; week < 15; week++) {
-        const end = new Date(Date.now() - 7 * week * DAY);
-        const params = new URLSearchParams({
-          Type: "json", ATPT_OFCDC_SC_CODE: "B10", SD_SCHUL_CODE: "7010073", MMEAL_SC_CODE: "2",
-          MLSV_FROM_YMD: ymd(new Date(end.getTime() - 6 * DAY)), MLSV_TO_YMD: ymd(end),
-        });
-        const data = await (await fetch(NEIS + "?" + params)).json();
-        if (!data.mealServiceDietInfo) continue;                // 이 주에는 급식이 없다
-        const row = data.mealServiceDietInfo[1].row.at(-1);     // 날짜순으로 오므로 마지막 줄이 가장 최근
-        // 메뉴는 <br/>로 이어져 온다. 나누고, 뒤의 (알레르기 번호)를 지운다
-        const menus = row.DDISH_NM.split("<br/>").map(item => item.replace(/\([0-9.\s]*\)/g, "").trim()).filter(item => item);
-        return { day: row.MLSV_YMD, menus: menus };
-      }
-      return null;
-    }
-
-    // 화면에 보일 안내: 오늘 급식이 아니면 며칠 급식인지 알려 준다
-    function label(day) {
-      const date = `${Number(day.slice(4, 6))}월 ${Number(day.slice(6, 8))}일`;
-      return day === ymd(new Date()) ? `오늘(${date}) 점심입니다.` : `오늘은 급식이 없어 최근 급식(${date})을 보여 줍니다.`;
-    }
-
-    const hearts = {};   // 메뉴별 하트 수
-    const buttons = {};  // 메뉴별 버튼 DOM 참조
+    let meals = [];      // 불러온 최근 급식 목록 (날짜순)
+    let mealIndex = 0;   // 현재 보고 있는 급식 인덱스
+    let hearts = {};     // 현재 날짜의 메뉴별 하트 수
+    const buttons = {};  // 메뉴별 버튼 참조
     let currentDay = "";
+
+    const myAllergies = new Set(JSON.parse(localStorage.getItem("myAllergies") || "[]"));
+    const likedStore = JSON.parse(localStorage.getItem("likedMenus") || "{}");
+
+    const isLiked = (day, menu) => Boolean(likedStore[day] && likedStore[day].includes(menu));
+    function markLiked(day, menu) {
+      if (!likedStore[day]) likedStore[day] = [];
+      if (!likedStore[day].includes(menu)) likedStore[day].push(menu);
+      localStorage.setItem("likedMenus", JSON.stringify(likedStore));
+    }
+    function unmarkLiked(day, menu) {
+      if (!likedStore[day]) return;
+      likedStore[day] = likedStore[day].filter(m => m !== menu);
+      localStorage.setItem("likedMenus", JSON.stringify(likedStore));
+    }
 
     function showStatus(msg) {
       document.getElementById("status").textContent = msg;
     }
 
-    async function loadHearts(day) {
-      const res = await callSheet({ action: "get", day });
-      if (res && res.ok === false) {
-        throw new Error(res.error || "시트에서 하트 수를 읽어 오지 못했습니다.");
-      }
-      const data = (res && res.hearts) || res || {};
-      for (const menu of Object.keys(data)) {
-        const count = Number(data[menu]) || 0;
-        hearts[menu] = count;
-        if (buttons[menu]) buttons[menu].textContent = `❤️ ${count}`;
+    function parseMenu(raw) {
+      return raw.split("<br/>").map(item => {
+        const match = item.match(/\(([0-9.\s]+)\)/);
+        const allergies = match
+          ? match[1].split(".").map(n => Number(n.trim())).filter(n => !Number.isNaN(n))
+          : [];
+        const name = item.replace(/\([0-9.\s]*\)/g, "").trim();
+        return { name, allergies };
+      }).filter(item => item.name);
+    }
+
+    // 최근 급식 최대 4주치를 불러와 날짜 이동이 가능하도록 저장
+    async function fetchMeals() {
+      const today = new Date();
+      const from = new Date(today.getTime() - 28 * DAY);
+      const to = new Date(today.getTime() + 7 * DAY);
+      const params = new URLSearchParams({
+        Type: "json", ATPT_OFCDC_SC_CODE: "B10", SD_SCHUL_CODE: "7010073", MMEAL_SC_CODE: "2",
+        MLSV_FROM_YMD: ymd(from), MLSV_TO_YMD: ymd(to),
+      });
+      const data = await (await fetch(NEIS + "?" + params)).json();
+      if (!data.mealServiceDietInfo) return [];
+      return data.mealServiceDietInfo[1].row.map(row => ({
+        day: row.MLSV_YMD,
+        cal: row.CAL_INFO || "",
+        menus: parseMenu(row.DDISH_NM),
+      }));
+    }
+
+    function formatDate(day) {
+      return `${Number(day.slice(4, 6))}월 ${Number(day.slice(6, 8))}일`;
+    }
+
+    function renderAllergyCheckboxes() {
+      const box = document.getElementById("allergyList");
+      box.innerHTML = "";
+      for (const [num, label] of Object.entries(ALLERGIES)) {
+        const n = Number(num);
+        const el = document.createElement("label");
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = myAllergies.has(n);
+        cb.onchange = () => {
+          cb.checked ? myAllergies.add(n) : myAllergies.delete(n);
+          localStorage.setItem("myAllergies", JSON.stringify([...myAllergies]));
+          drawMenus();
+        };
+        el.append(cb, `${num}. ${label}`);
+        box.append(el);
       }
     }
 
-    async function addHeart(menu, button) {
-      if (button.disabled) return;
-      const prev = hearts[menu] || 0;
-      const next = prev + 1;
-
-      // 바로 숫자를 1 올리고, 저장이 끝날 때까지 버튼을 잠근다
-      hearts[menu] = next;
-      button.textContent = `❤️ ${next}`;
-      button.disabled = true;
-      showStatus("");
-
-      try {
-        const res = await callSheet({ action: "like", day: currentDay, menu });
-        if (res && res.ok === false) {
-          throw new Error(res.error || "저장하지 못했습니다.");
-        }
-        // 서버가 최신 숫자를 돌려주면 동기화한다
-        if (res && typeof res.count === "number") {
-          hearts[menu] = res.count;
-          button.textContent = `❤️ ${res.count}`;
-        }
-      } catch (err) {
-        // 저장 실패 시 숫자를 되돌리고 까닭을 보여 준다
-        hearts[menu] = prev;
-        button.textContent = `❤️ ${prev}`;
-        showStatus(`하트 저장 실패 (${menu}): ${err.message || "알 수 없는 오류"}`);
-      } finally {
-        button.disabled = false;
-      }
-    }
-
-    function draw(menus) {
+    function drawMenus() {
+      const meal = meals[mealIndex];
       const box = document.getElementById("menus");
       box.innerHTML = "";
-      for (const menu of menus) {
-        const row = document.createElement("div");
-        row.className = "row";
 
-        const name = document.createElement("span");
-        name.textContent = menu;
+      const maxHearts = Math.max(0, ...meal.menus.map(m => hearts[m.name] || 0));
 
-        const button = document.createElement("button");
-        button.type = "button";
-        button.textContent = `❤️ ${hearts[menu] || 0}`;
-        button.onclick = () => addHeart(menu, button);
+      for (const menu of meal.menus) {
+        const count = hearts[menu.name] || 0;
+        const matched = menu.allergies.filter(n => myAllergies.has(n));
+        const isTop = maxHearts > 0 && count === maxHearts;
 
-        buttons[menu] = button;
-        row.append(name, button);
-        box.append(row);
-      }
-    }
-
-    getMeal().then(async meal => {
-      const info = document.getElementById("info");
-      if (!meal) { info.textContent = "급식을 찾지 못했습니다."; return; }
-
-      currentDay = meal.day;
-      info.textContent = label(meal.day) + " 좋아하는 메뉴에 하트를 눌러 주세요.";
-      draw(meal.menus);
-
-      try {
-        await loadHearts(meal.day);
-      } catch (err) {
-        showStatus(`하트 수를 불러오지 못했습니다: ${err.message || "알 수 없는 오류"}`);
-      }
-    }).catch(() => {
-      document.getElementById("info").textContent = "나이스에 연결하지 못했습니다. 잠시 뒤 새로고침하세요.";
-    });
-  </script>
-</body>
-</html>
+        const row = document.create
